@@ -1,0 +1,24 @@
+# Emails the owner (GitHub's "run failed" mail) when the home server did not publish the leases last night.
+# Reads only the date of the last "Leases" commit; it needs no key.
+name: Nightly leases check
+on:
+  schedule:
+    - cron: '0 5 * * *' # 07:00 in Israel (08:00 in summer); the home server publishes at 03:00
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
+      - run: |
+          last=$(git log -1 --format=%ct --grep='^Leases$')
+          hours=$(( ($(date +%s) - ${last:-0}) / 3600 ))
+          echo "Last published $hours hours ago"
+          if [ "$hours" -ge 12 ]; then
+            echo "::error::The home server did not publish the leases last night. Clubs keep playing until 14 days after the last publish."
+            exit 1
+          fi
